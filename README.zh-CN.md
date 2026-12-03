@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="CWM 图标"></p>
+﻿<p align="center"><img src="assets/logo.png" width="96" alt="CWM 图标"></p>
 <h1 align="center">Cronox Wallpaper Manager</h1>
 <p align="center">为 ROG Cronox GR801 幻世神机箱小屏打造的视频壁纸管理与自动轮播工具。</p>
 <p align="center"><a href="https://github.com/ZhangSanbaoo/CronoxWallpaperManager/releases"><img src="https://img.shields.io/github/v/release/ZhangSanbaoo/CronoxWallpaperManager?include_prereleases&label=release" alt="版本"></a> <img src="https://img.shields.io/badge/Windows-x64-blue" alt="Windows x64"> <img src="https://img.shields.io/badge/.NET-8-512BD4" alt=".NET 8"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a></p>
@@ -6,7 +6,7 @@
 
 > 非官方社区项目。v0.1.5 为早期公开测试版，面向 GR801 与 CyberView Portal 1.0.5；其他设备、固件及官方软件版本尚未验证。
 
-![main-zh](C:\Users\ZhangSanbao\Desktop\CronoxWallpaperManager-v0.1.5-GitHub\assets\screenshots\main-zh.png)
+![main-zh](assets/screenshots/main-zh.png)
 
 ## 功能
 
@@ -17,7 +17,7 @@
 - 恢复上次播放状态、系统托盘、可选开机自启及 CyberView 自动连接和模式切换。
 - 深色界面、简体中文与英文即时切换。
 
-![settings-zh](C:\Users\ZhangSanbao\Desktop\CronoxWallpaperManager-v0.1.5-GitHub\assets\screenshots\settings-zh.png)
+![settings-zh](assets/screenshots/settings-zh.png)
 
 ## 下载与运行要求
 
@@ -59,3 +59,4 @@
 通过 [GitHub Issues](https://github.com/ZhangSanbaoo/CronoxWallpaperManager/issues) 提交可复现问题，附上软件版本、CyberView 版本及脱敏日志。请勿公开个人路径、私人媒体或凭据。安全问题见 [SECURITY.md](SECURITY.md)。
 
 作者：**张三包（Zhang Sanbao）**。源码采用 [MIT](LICENSE) 协议，第三方说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。本项目与 ASUS / ROG 无隶属关系，未经其官方背书。
+

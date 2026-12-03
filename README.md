@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="CWM logo"></p>
+﻿<p align="center"><img src="assets/logo.png" width="96" alt="CWM logo"></p>
 <h1 align="center">Cronox Wallpaper Manager</h1>
 <p align="center">Custom video wallpapers and automatic rotation for the ROG Cronox GR801 LCD.</p>
 <p align="center"><a href="https://github.com/ZhangSanbaoo/CronoxWallpaperManager/releases"><img src="https://img.shields.io/github/v/release/ZhangSanbaoo/CronoxWallpaperManager?include_prereleases&label=release" alt="Release"></a> <img src="https://img.shields.io/badge/Windows-x64-blue" alt="Windows x64"> <img src="https://img.shields.io/badge/.NET-8-512BD4" alt=".NET 8"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a></p>
@@ -6,7 +6,7 @@
 
 > Unofficial community project. v0.1.5 is an early public preview, intended for GR801 with ASUS CyberView Portal 1.0.5. Other devices, firmware and software versions are not verified.
 
-![main-en](C:\Users\ZhangSanbao\Desktop\CronoxWallpaperManager-v0.1.5-GitHub\assets\screenshots\main-en.png)
+![main-en](assets/screenshots/main-en.png)
 
 ## Features
 
@@ -17,7 +17,7 @@
 - Restore playback state, tray operation, optional launch at sign-in and automatic CyberView connection/switching.
 - Dark interface, English and Simplified Chinese, live language switching.
 
-![settings-en](C:\Users\ZhangSanbao\Desktop\CronoxWallpaperManager-v0.1.5-GitHub\assets\screenshots\settings-en.png)
+![settings-en](assets/screenshots/settings-en.png)
 
 ## Download and requirements
 
@@ -59,3 +59,4 @@ Install the .NET 8 SDK, clone this repository and run `build.cmd`. Output: `dist
 Report reproducible issues in [GitHub Issues](https://github.com/ZhangSanbaoo/CronoxWallpaperManager/issues), including CWM/CyberView version and sanitized logs. Do not post private media, personal paths or credentials. See [SECURITY.md](SECURITY.md) for security reports.
 
 Developed by **Zhang Sanbao (张三包)**. Source licensed under [MIT](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md). Not affiliated with or endorsed by ASUS or ROG.
+
