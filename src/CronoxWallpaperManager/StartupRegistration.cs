@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 namespace CronoxWallpaperManager;
@@ -48,6 +48,10 @@ internal static class StartupRegistration {
         bool legacy=k?.GetValue(Name) is string;
         dynamic folder=Folder();dynamic? task=Find(folder);
         if(legacy){if(task==null || !IsCurrent(task))Set(true);else RemoveLegacy();}
-        else if(savedEnabled && task!=null && (bool)task.Enabled && !IsCurrent(task))Set(true);
+        else if(savedEnabled && task is not null){
+            dynamic existing = task!;
+            if((bool)existing.Enabled && !IsCurrent(existing))Set(true);
+        }
     }
 }
+
