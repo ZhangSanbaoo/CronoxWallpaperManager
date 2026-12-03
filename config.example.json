@@ -1,0 +1,29 @@
+{
+  "Version": 1,
+  "Minutes": 5,
+  "Random": false,
+  "ActivePlaylist": "默认",
+  "Wallpapers": [],
+  "Playlists": [
+    {
+      "Name": "默认",
+      "Items": []
+    }
+  ],
+  "LinkedFolders": [],
+  "IgnoredSources": [],
+  "AutoStart": false,
+  "AutoConnect": true,
+  "AllowDebugLaunch": false,
+  "AllowGracefulRestart": false,
+  "StartMinimized": false,
+  "MinimizeToTrayOnClose": false,
+  "RestorePlayback": true,
+  "ResumeRotation": false,
+  "CurrentListOnly": false,
+  "LastWallpaperId": "",
+  "RotationPlaylist": "默认",
+  "WindowWidth": 1180,
+  "WindowHeight": 1070,
+  "Language": ""
+}
