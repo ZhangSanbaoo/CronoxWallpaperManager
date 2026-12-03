@@ -40,6 +40,10 @@ internal static class CyberViewStartup
         }
         return new(ids,debug,unknown);
     }
+    internal static void ClosePending(IEnumerable<int> ids){
+        using var self=Process.GetCurrentProcess();int session=self.SessionId;
+        foreach(int id in ids){try{using var p=Process.GetProcessById(id);if(!p.HasExited&&IsInstalled(p,session))p.Kill();}catch(ArgumentException){}catch(Exception ex){Storage.Log($"Recovery PID {id}: {ex.Message}");}}
+    }
     internal static void Close(IEnumerable<int> ids,bool force){
         using var self=Process.GetCurrentProcess();int session=self.SessionId;
         foreach(int id in ids){

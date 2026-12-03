@@ -1,3 +1,15 @@
+# v0.1.6 — native conversion and reliability
+
+- ASUS native conversion only; FFmpeg/FFprobe retained for inspection, decode verification and thumbnails.
+- 20 MiB source limit at import, scan and conversion; remove the arbitrary output cap from the MP4 validator and copy wait. Actual device capacity remains unverified.
+- Separate terminal vendor callbacks from output validation; release pending-task barrier only after matched completion or a verified new browser instance.
+- Continue batches after ordinary failures; report failed items and offer retry. Optional verified CyberView recovery, limited to one restart per batch or rotation attempt. Unknown tasks remain blocked if recovery fails.
+- Native cache provenance marker; legacy unknown caches are reconverted, without deleting original files. Conservative stale partial and unreferenced cache cleanup.
+- Hourly/startup log maintenance, daily or 5 MiB rotation, four historical logs, seven-day retention, manual log clearing.
+- Avoid repeated playback requests for the exact current cache path; suppress transient initialization errors; handle missing scheduled tasks and nullable warning.
+- Bilingual UI and docs, version bump, Windows build artifact naming.
+- Static checks only in the development environment; Windows compilation, actual device playback above 20 MiB and auto-recovery still require testing.
+
 # v0.1.5
 
 - Public repository preparation: clickable GitHub homepage in About, bilingual READMEs, clean configuration template, release notes and contribution/safety documentation.

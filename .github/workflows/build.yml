@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Core smoke checks
+        run: dotnet run --project tests/Cwm.CoreSmoke/Cwm.CoreSmoke.csproj -c Release
       - name: Publish Windows x64
         shell: pwsh
         run: |
@@ -24,8 +26,9 @@ jobs:
           Copy-Item config.example.json (Join-Path $out config.json)
           Copy-Item README.md, README.zh-CN.md, LICENSE, CHANGELOG.md, THIRD-PARTY-NOTICES.md $out
           foreach ($dir in 'wallpapers','cache','logs','tools') { New-Item -ItemType Directory -Force (Join-Path $out $dir) | Out-Null }
-          Compress-Archive -Path $out -DestinationPath dist/CronoxWallpaperManager-v0.1.5-win-x64.zip -Force
+          Copy-Item assets (Join-Path $out assets) -Recurse -Force
+          Compress-Archive -Path $out -DestinationPath dist/CronoxWallpaperManager-v0.1.6-win-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: CronoxWallpaperManager-win-x64
-          path: dist/CronoxWallpaperManager-v0.1.5-win-x64.zip
+          path: dist/CronoxWallpaperManager-v0.1.6-win-x64.zip

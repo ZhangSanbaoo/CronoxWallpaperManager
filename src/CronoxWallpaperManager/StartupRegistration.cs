@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 namespace CronoxWallpaperManager;
@@ -16,7 +16,8 @@ internal static class StartupRegistration {
         dynamic service=Activator.CreateInstance(type)!;
         service.Connect();return service.GetFolder("\\");
     }
-    private static dynamic? Find(dynamic folder){try{return folder.GetTask(TaskName);}catch(COMException e) when(e.HResult==NotFound){return null;}}
+    private static dynamic? Find(dynamic folder){try{return folder.GetTask(TaskName);}catch(Exception e) when(IsMissing(e)){return null;}}
+    private static bool IsMissing(Exception e){for(Exception? x=e;x!=null;x=x.InnerException)if(x.HResult==NotFound)return true;return false;}
     private static bool IsCurrent(dynamic task){
         dynamic definition=task.Definition;
         if(!(bool)task.Enabled || (int)definition.Principal.RunLevel!=1 || (int)definition.Principal.LogonType!=3 || (int)definition.Actions.Count!=1 || (int)definition.Triggers.Count!=1)return false;
@@ -48,10 +49,6 @@ internal static class StartupRegistration {
         bool legacy=k?.GetValue(Name) is string;
         dynamic folder=Folder();dynamic? task=Find(folder);
         if(legacy){if(task==null || !IsCurrent(task))Set(true);else RemoveLegacy();}
-        else if(savedEnabled && task is not null){
-            dynamic existing = task!;
-            if((bool)existing.Enabled && !IsCurrent(existing))Set(true);
-        }
+        else if(savedEnabled && task is not null){dynamic existing=task!;if((bool)existing.Enabled && !IsCurrent(existing))Set(true);}
     }
 }
-

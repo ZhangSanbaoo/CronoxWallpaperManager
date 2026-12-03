@@ -38,23 +38,6 @@ internal static class VideoDecode
     public static async Task Check(string path,CancellationToken ct=default){
         await Run("ffmpeg",new[]{"-hide_banner","-nostdin","-v","error","-xerror","-i",path,"-map","0:v:0","-an","-f","null","-"},600,ct);Storage.Log("Decode validated: "+path);
     }
-    public static async Task ConvertCompatible(string source,string target,VideoInfo info,Action<double?>? percent,CancellationToken ct){
-        // 18 MB target leaves headroom for MP4 overhead and encoder variation.
-        int kbps=(int)Math.Clamp(18_000_000*8/info.Duration/1000,16,5500);string partial=target+".partial.mp4";
-        try{
-            // Preserve the source frame rate up to 60 fps; H.264 High level 3.2 matches a verified official output.
-            var fps=Math.Clamp(info.Fps,1,60).ToString("0.###",CultureInfo.InvariantCulture);
-            for(int attempt=0;attempt<3;attempt++){
-                ct.ThrowIfCancellationRequested();percent?.Invoke(0);
-                await Run("ffmpeg",new[]{"-y","-hide_banner","-nostdin","-v","error","-xerror","-i",source,"-map","0:v:0","-vf","scale=1440:346:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1440:346,setsar=1","-c:v","libx264","-profile:v","high","-level:v","3.2","-pix_fmt","yuv420p","-r",fps,"-preset","medium","-b:v",$"{kbps}k","-maxrate",$"{kbps}k","-bufsize",$"{kbps*2}k","-an","-movflags","+faststart","-progress","pipe:1","-nostats",partial},1800,ct,line=>{if(line.StartsWith("out_time_us=")&&long.TryParse(line[12..],out var us))percent?.Invoke(Math.Clamp(us/1e6/info.Duration*100,0,99));});
-                if(new FileInfo(partial).Length<=20L*1024*1024)break;
-                kbps=Math.Max(8,(int)(kbps*0.8));Storage.Log("Output exceeds size limit; retry at "+kbps+" kbps");
-            }
-            if(!Mp4Validation.IsValid(partial))throw new IOException("输出无效或超过 20 MiB，请缩短视频。");percent?.Invoke(null);
-            await Check(partial,ct);var result=await Probe(partial,ct);if(result.Width!=1440||result.Height!=346||result.Codec!="h264"||result.PixelFormat!="yuv420p"||Math.Abs(result.Duration-info.Duration)>Math.Max(0.5,2/info.Fps))throw new IOException("输出分辨率或时长异常");
-            ct.ThrowIfCancellationRequested();File.Move(partial,target,false);
-        }finally{if(File.Exists(partial))File.Delete(partial);}
-    }
     public static async Task Thumbnail(string source,string target,CancellationToken ct){
         await Run("ffmpeg",new[]{"-y","-hide_banner","-nostdin","-v","error","-i",source,"-map","0:v:0","-frames:v","1","-vf","scale=480:-2","-threads","1","-update","1",target},60,ct);
     }

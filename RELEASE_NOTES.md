@@ -1,23 +1,19 @@
-# Cronox Wallpaper Manager v0.1.5 — Public Preview
+# Cronox Wallpaper Manager v0.1.6
 
-English | 简体中文
+## English
 
-First public preview for ROG Cronox GR801 / CyberView Portal 1.0.5.
+- ASUS native conversion is now the only encoding engine for better LCD playback compatibility.
+- Source files are limited to 20 MiB; converted output is validated without an arbitrary 20 MiB cap.
+- Batch failures are isolated; verified completed tasks do not require a restart. Optional automatic recovery for uncertain tasks.
+- Cache provenance, safe cleanup, hourly log maintenance, failed-item retry and playback/startup improvements.
 
-- Video wallpaper library, folder linking, playlists and automatic sequential/shuffle rotation.
-- Local FFmpeg conversion, validated caches, batch processing and cancellation.
-- Dark bilingual interface, tray operation, startup registration and playback state restoration.
-- Optional automatic CyberView compatibility-mode switching.
+Back up your config and wallpapers before upgrading. Existing caches without a native-engine marker will be reconverted. Enable automatic recovery in Settings if desired; it may interrupt CyberView tasks. FFmpeg/FFprobe remain required for validation and thumbnails. Device support remains GR801 / CyberView Portal 1.0.5. Actual playback and recovery must be verified on your hardware.
 
-Download the Windows x64 ZIP and extract all files. Install CyberView and FFmpeg/FFprobe separately. CWM runs as administrator and uses a local unauthenticated CDP port. See README for requirements, limitations and safety guidance. Native conversion and other device/firmware versions are not fully verified.
+## 简体中文
 
----
+- 仅保留华硕原生转码，改善小屏播放兼容性。
+- 原始视频上限20 MiB；转换结果不再套用20 MiB上限，仍需完整校验。
+- 批量失败隔离、已结束任务无需重启、异常任务可选自动恢复。
+- 缓存来源识别、安全清理、每小时日志维护、失败项重试及播放与启动修复。
 
-面向 ROG Cronox GR801 / CyberView Portal 1.0.5 的首个公开测试版。
-
-- 视频壁纸库、目录关联、独立播放列表及顺序／随机自动轮播。
-- 本地 FFmpeg 转换、缓存验证、批量处理与取消。
-- 深色双语界面、系统托盘、开机启动及播放状态恢复。
-- 可选 CyberView 兼容模式自动切换。
-
-下载 Windows x64 ZIP 并完整解压，另行安装 CyberView 和 FFmpeg/FFprobe。软件以管理员权限运行，使用无身份认证的本机 CDP 端口。运行要求、限制和安全说明见 README。原生转换及其他设备／固件版本尚未充分验证。
+升级前备份配置及原始壁纸。未标记来源的旧缓存会重新转换。自动恢复可在设置中开启，可能中断官方任务。FFmpeg/FFprobe仍用于验证及缩略图。支持范围仍为GR801 / CyberView Portal 1.0.5，实际播放与恢复请在设备上验证。

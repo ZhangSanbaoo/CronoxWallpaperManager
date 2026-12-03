@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Cwm.ico</ApplicationIcon>
     <AssemblyName>CronoxWallpaperManager</AssemblyName>

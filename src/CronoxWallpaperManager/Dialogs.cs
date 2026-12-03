@@ -56,7 +56,13 @@ public partial class MainWindow
         var connect=Option("自动连接 CyberView","Auto-connect to CyberView","启动时检测本机控制接口","Detect the local control interface at startup",settings.AutoConnect);
         var launch=Option("自动启动兼容模式","Launch in compatibility mode","CyberView 未运行时自动启动本机调试模式","Launch local debugging mode when CyberView is not running",settings.AllowDebugLaunch);
         var restart=Option("自动切换 CyberView 至兼容模式","Automatically switch CyberView to compatibility mode","普通模式无法正常退出时结束其进程并重新启动","Terminate standard mode if graceful exit fails, then relaunch",settings.AllowGracefulRestart);
+        var recover=Option("自动恢复 CyberView 异常","Automatically recover CyberView","仅在后台任务状态不明时重启已验证的官方进程，可能中断官方任务","Restart verified vendor processes only when a pending task is uncertain; may interrupt vendor tasks",settings.AutoRecoverCyberView);
         var warning=Txt("",11,false,true);Localize(warning,TextBlock.TextProperty,"调试端口仅限本机，但没有身份验证。自动切换可能中断官方软件正在处理的任务，请勿同时使用官方转换功能。CWM 不修改华硕计划任务。","The debug port is local but unauthenticated. Automatic switching may interrupt vendor tasks. Do not run vendor conversions concurrently. CWM does not modify ASUS scheduled tasks.",refresh);warning.Margin=new Thickness(0,6,0,6);panel.Children.Add(warning);
+        Rule(panel);Section("日志管理","Logging");
+        var retention=Txt("",12,false,true);Localize(retention,TextBlock.TextProperty,"每小时检查，保留最多7天 / 25 MiB。仅管理 CWM 日志。","Checked hourly; up to 7 days / 25 MiB. Only CWM logs are managed.",refresh);panel.Children.Add(retention);
+        var logButtons=new UniformGrid{Columns=2,Margin=new Thickness(0,8,0,0)};panel.Children.Add(logButtons);
+        var openLog=new Button{Height=36,Margin=new Thickness(0,0,4,0)};Localize(openLog,ContentControl.ContentProperty,"打开日志目录","Open logs",refresh);openLog.Click+=(_,_)=>OpenDir("logs");logButtons.Children.Add(openLog);
+        var clearLog=new Button{Height=36,Margin=new Thickness(4,0,0,0)};Localize(clearLog,ContentControl.ContentProperty,"清理日志","Clear logs",refresh);clearLog.Click+=(_,_)=>{if(MessageBox.Show(dialog,L.T("清除 CWM 日志？","Clear CWM logs?"),"CWM",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{LogStore.Clear();}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"CWM");}}};logButtons.Children.Add(clearLog);
         var footer=new Grid{Margin=new Thickness(0,16,0,0)};Grid.SetRow(footer,2);outer.Children.Add(footer);footer.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});footer.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});footer.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var cancel=DialogButton(L.Get("取消"));cancel.IsCancel=true;cancel.Margin=new Thickness(0,0,8,0);Grid.SetColumn(cancel,1);footer.Children.Add(cancel);
         var ok=DialogButton(L.Get("保存"),true);Grid.SetColumn(ok,2);footer.Children.Add(ok);
@@ -64,13 +70,13 @@ public partial class MainWindow
         lang.SelectionChanged+=(_,_)=>{if(lang.SelectedIndex<0)return;ChangeLanguage(lang.SelectedIndex==1?"en":"zh");foreach(var update in refresh)update();};
         ok.Click+=(_,_)=>{
             bool changedStartup=(startup.IsChecked==true)!=initialStartup;
-            var previous=(settings.AutoStart,settings.StartMinimized,settings.MinimizeToTrayOnClose,settings.AllowGracefulRestart,settings.AutoConnect,settings.AllowDebugLaunch,settings.RestorePlayback,settings.Language);
+            var previous=(settings.AutoStart,settings.StartMinimized,settings.MinimizeToTrayOnClose,settings.AllowGracefulRestart,settings.AutoConnect,settings.AllowDebugLaunch,settings.RestorePlayback,settings.Language,settings.AutoRecoverCyberView);
             try{
                 if(changedStartup)StartupRegistration.Set(startup.IsChecked==true);
-                settings.AutoStart=startup.IsChecked==true;settings.StartMinimized=minimized.IsChecked==true;settings.MinimizeToTrayOnClose=closeToTray.IsChecked==true;settings.AllowGracefulRestart=restart.IsChecked==true;settings.AutoConnect=connect.IsChecked==true;settings.AllowDebugLaunch=launch.IsChecked==true;settings.RestorePlayback=restore.IsChecked==true;settings.Language=L.Language;
+                settings.AutoStart=startup.IsChecked==true;settings.StartMinimized=minimized.IsChecked==true;settings.MinimizeToTrayOnClose=closeToTray.IsChecked==true;settings.AllowGracefulRestart=restart.IsChecked==true;settings.AutoConnect=connect.IsChecked==true;settings.AllowDebugLaunch=launch.IsChecked==true;settings.RestorePlayback=restore.IsChecked==true;settings.Language=L.Language;settings.AutoRecoverCyberView=recover.IsChecked==true;
                 Save();dialog.DialogResult=true;
             }catch(Exception ex){
-                (settings.AutoStart,settings.StartMinimized,settings.MinimizeToTrayOnClose,settings.AllowGracefulRestart,settings.AutoConnect,settings.AllowDebugLaunch,settings.RestorePlayback,settings.Language)=previous;
+                (settings.AutoStart,settings.StartMinimized,settings.MinimizeToTrayOnClose,settings.AllowGracefulRestart,settings.AutoConnect,settings.AllowDebugLaunch,settings.RestorePlayback,settings.Language,settings.AutoRecoverCyberView)=previous;
                 var detail=L.Message(ex.Message);
                 if(changedStartup){try{StartupRegistration.Set(initialStartup);}catch(Exception rollback){detail+="\n"+L.Message(rollback.Message);}}
                 System.Windows.MessageBox.Show(dialog,L.Get("保存配置失败：")+detail,L.Get("软件设置"),MessageBoxButton.OK,MessageBoxImage.Error);
@@ -83,7 +89,7 @@ public partial class MainWindow
         var dialog=NewDialog(L.Get("关于"),460);var panel=new StackPanel{Margin=new Thickness(24)};dialog.Content=panel;
         var header=new StackPanel{Orientation=Orientation.Horizontal};panel.Children.Add(header);
         var logo=new Border{Background=Paint("#B93645"),CornerRadius=new CornerRadius(9),Width=52,Height=52,Margin=new Thickness(0,0,13,0)};logo.Child=new Viewbox{Width=38,Height=38,Child=new ShapePath{Data=Geometry.Parse("M 5,10 L 43,10 43,33 5,33 Z M 10,25 L 17,17 23,23 30,16 38,25 M 24,33 L 24,39 M 16,39 L 32,39"),Stroke=Brushes.White,StrokeThickness=2.5,StrokeLineJoin=PenLineJoin.Round}};header.Children.Add(logo);
-        var titles=new StackPanel{VerticalAlignment=VerticalAlignment.Center};titles.Children.Add(Txt("Cronox Wallpaper Manager",18,true));titles.Children.Add(Txt("Version 0.1.5 · GR801",12,false,true));header.Children.Add(titles);
+        var titles=new StackPanel{VerticalAlignment=VerticalAlignment.Center};titles.Children.Add(Txt("Cronox Wallpaper Manager",18,true));titles.Children.Add(Txt("Version 0.1.6 · GR801",12,false,true));header.Children.Add(titles);
         Rule(panel);
         void Line(string key,string value){var g=new Grid{Margin=new Thickness(0,5,0,5)};g.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});g.Children.Add(Txt(key,12,false,true));var v=Txt(value);v.TextAlignment=TextAlignment.Right;v.Margin=new Thickness(12,0,0,0);Grid.SetColumn(v,1);g.Children.Add(v);panel.Children.Add(g);}
         Line(L.T("作者","Author"),L.T("张三包","Zhang Sanbao"));Line(L.T("开源协议","License"),"MIT License");Line(L.T("支持设备","Device"),"ROG Cronox GR801");Line("CyberView Portal","1.0.5");Line(L.T("技术框架","Stack"),".NET 8 / WPF / FFmpeg");var homepage = Txt("");

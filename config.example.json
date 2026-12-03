@@ -25,5 +25,6 @@
   "RotationPlaylist": "默认",
   "WindowWidth": 1180,
   "WindowHeight": 1070,
-  "Language": ""
+  "Language": "",
+  "AutoRecoverCyberView": false
 }

@@ -16,6 +16,7 @@ copy /y "%~dp0THIRD-PARTY-NOTICES.md" "%OUT%\THIRD-PARTY-NOTICES.md" >nul
 copy /y "%~dp0LICENSE" "%OUT%\LICENSE" >nul
 copy /y "%~dp0CHANGELOG.md" "%OUT%\CHANGELOG.md" >nul
 if not exist "%OUT%\tools" mkdir "%OUT%\tools"
+if exist "%~dp0assets" xcopy "%~dp0assets" "%OUT%\assets\" /E /I /Y >nul
 echo.
 echo Build completed: "%OUT%\CronoxWallpaperManager.exe"
 explorer "%OUT%"

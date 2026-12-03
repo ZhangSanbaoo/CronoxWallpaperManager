@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private Playlist? active;
     private Playlist? rotationPlaylist;
     private bool CurrentListOnly => ViewBox.SelectedIndex == 1;
-    private bool loaded,busy,running,suppress,connected;
+    private bool loaded,busy,running,suppress,connected,rotationTick;
     private bool startupRestorePending=true, startupInProgress, exiting;
     private WF.NotifyIcon? tray;
     private System.Drawing.Icon? trayIcon;
@@ -31,13 +31,14 @@ public partial class MainWindow : Window
     private string? playingPath;
     private bool previewing,batchRunning,batchCancel,closeRequested;
     private CancellationTokenSource? operation;
-    private bool NativeMode=>NativeBox.IsChecked==true;
+    
+    private DateTime logCheck=DateTime.UtcNow.AddHours(1);
     private void SetProgress(double? value){WorkProgress.IsIndeterminate=!value.HasValue;if(value.HasValue)WorkProgress.Value=value.Value;ProgressText.Text=value.HasValue?(L.English ? $"Current video: {value.Value:0}%" : $"当前视频：{value.Value:0}%"):L.Get("当前视频：处理中（等待实际进度）");}
     public MainWindow()
     {
         InitializeComponent();
         try{
-            Storage.Init(); settings=Storage.Load(); L.Set(settings.Language); settings.Language=L.Language;
+            Storage.Init(); LogStore.Maintain(); settings=Storage.Load(); Storage.CleanOldPartials(); L.Set(settings.Language); settings.Language=L.Language;
             try{StartupRegistration.MigrateLegacy(settings.AutoStart);}catch(Exception ex){Storage.Log("Startup migration failed: "+ex.Message);}
             settings.Wallpapers??=new();settings.Playlists??=new();settings.LinkedFolders??=new();settings.IgnoredSources??=new();
             if(settings.Playlists.Count==0)settings.Playlists.Add(new());
@@ -123,16 +124,16 @@ public partial class MainWindow : Window
         int position=chosen&&Library.SelectedItem is Wallpaper selected&&active!=null?active.Items.IndexOf(selected.Id):-1;
         UpButton.IsEnabled=!busy&&CurrentListOnly&&position>0;
         DownButton.IsEnabled=!busy&&CurrentListOnly&&position>=0&&position<(active?.Items.Count??0)-1;
-        AddToPlaylistButton.IsEnabled=!busy&&count>0&&active!=null&&!CurrentListOnly;RemoveFromPlaylistButton.IsEnabled=!busy&&count>0&&CurrentListOnly;NativeBox.IsEnabled=!busy;
-        PlayButton.IsEnabled=chosen&&connected&&!busy;ConvertButton.IsEnabled=count>0&&(!NativeMode||connected)&&!busy;PreviewButton.IsEnabled=ExternalPreviewButton.IsEnabled=chosen&&!busy;
-        BatchButton.IsEnabled=(!NativeMode||connected)&&!busy&&library.Any(w=>File.Exists(w.ResolvedSource)&&!Storage.IsReady(w));CancelBatchButton.IsEnabled=batchRunning&&!batchCancel;CancelCurrentButton.IsEnabled=operation!=null&&!operation.IsCancellationRequested;RenameButton.IsEnabled=chosen&&!busy&&Library.SelectedItems.Count==1;
+        AddToPlaylistButton.IsEnabled=!busy&&count>0&&active!=null&&!CurrentListOnly;RemoveFromPlaylistButton.IsEnabled=!busy&&count>0&&CurrentListOnly;
+        PlayButton.IsEnabled=chosen&&connected&&!busy;ConvertButton.IsEnabled=count>0&&connected&&!busy;PreviewButton.IsEnabled=ExternalPreviewButton.IsEnabled=chosen&&!busy;
+        BatchButton.IsEnabled=connected&&!busy&&library.Any(w=>File.Exists(w.ResolvedSource)&&!Storage.IsReady(w));CancelBatchButton.IsEnabled=batchRunning&&!batchCancel;CancelCurrentButton.IsEnabled=operation!=null&&!operation.IsCancellationRequested;RenameButton.IsEnabled=chosen&&!busy&&Library.SelectedItems.Count==1;
         StartButton.IsEnabled=connected&&!busy&&!running&&Queue().Count>0;StopButton.IsEnabled=running;
         MinutesBox.IsEnabled=!busy;ModeBox.IsEnabled=!busy;
         WorkProgress.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
         if(!busy&&!batchRunning){ProgressText.Text="";WorkProgress.IsIndeterminate=true;}
         SettingsButton.IsEnabled=!busy&&!startupInProgress;
         ConnectButton.IsEnabled=LaunchButton.IsEnabled=!busy&&!startupInProgress;
-        if(startupInProgress){foreach(var b in new[]{ImportButton,FolderButton,ScanButton,NewPlaylistButton,RemovePlaylistButton,UpButton,DownButton,RemoveButton,RenameButton,AllButton,InvertButton,ClearButton,AddToPlaylistButton,RemoveFromPlaylistButton,PlayButton,ConvertButton,BatchButton,StartButton,PreviewButton,ExternalPreviewButton})b.IsEnabled=false;Library.IsEnabled=SearchBox.IsEnabled=PlaylistBox.IsEnabled=ViewBox.IsEnabled=RotationBox.IsEnabled=ModeBox.IsEnabled=MinutesBox.IsEnabled=NativeBox.IsEnabled=false;}
+        if(startupInProgress){foreach(var b in new[]{ImportButton,FolderButton,ScanButton,NewPlaylistButton,RemovePlaylistButton,UpButton,DownButton,RemoveButton,RenameButton,AllButton,InvertButton,ClearButton,AddToPlaylistButton,RemoveFromPlaylistButton,PlayButton,ConvertButton,BatchButton,StartButton,PreviewButton,ExternalPreviewButton})b.IsEnabled=false;Library.IsEnabled=SearchBox.IsEnabled=PlaylistBox.IsEnabled=ViewBox.IsEnabled=RotationBox.IsEnabled=ModeBox.IsEnabled=MinutesBox.IsEnabled=false;}
         UpdateCount();UpdateNext();
     }
     private void SetConnected(bool state,string? message=null)
@@ -140,15 +141,16 @@ public partial class MainWindow : Window
         connected=state;StatusDot.Fill=new SolidColorBrush(state?Color.FromRgb(88,191,133):Color.FromRgb(151,157,169));
         ConnectionText.Text=message??(state?L.Get("API 已连接"):L.Get("未连接"));ConnectionText.Foreground=new SolidColorBrush(state?Color.FromRgb(116,211,156):Color.FromRgb(169,177,191));
     }
-    private async Task RefreshConnection(bool verbose)
+    private async Task RefreshConnection(bool verbose,bool quiet=false)
     {
         if(busy)return;busy=true;UpdateControls();
         try{
             var result=await cyber.Status();SetConnected(true);
             playingPath=result?["path"]?.GetValue<string>();var match=FindPlaying();playingId=match?.Id;
             CurrentText.Text=match?.Name??result?["current"]?.GetValue<string>()??"—";
+            Storage.PruneUnreferencedCaches(library,playingPath);
             Say(L.Get("CyberView API 已连接。官方库：")+(result?["count"]?.ToString()??"?")+L.Get(" 个；传输模式：")+(result?["mode"]?.ToString()??"?"));
-        }catch(Exception ex){SetConnected(false);if(running)StopRotation();Say(L.Get("无法连接 CyberView：")+L.Message(ex.Message));if(verbose)MessageBox.Show(this,L.Get("请确认 CyberView 已以调试模式运行。\n\n")+L.Message(ex.Message),L.Get("连接失败"),MessageBoxButton.OK,MessageBoxImage.Information);}
+        }catch(Exception ex){SetConnected(false);if(running)StopRotation();if(!quiet)Say(L.Get("无法连接 CyberView：")+L.Message(ex.Message));if(verbose)MessageBox.Show(this,L.Get("请确认 CyberView 已以调试模式运行。\n\n")+L.Message(ex.Message),L.Get("连接失败"),MessageBoxButton.OK,MessageBoxImage.Information);}
         finally{busy=false;UpdateControls();}
     }
     private async Task RestoreStartup()
@@ -165,7 +167,7 @@ public partial class MainWindow : Window
     private async Task WaitForDebugInterface(){
         var watch=Stopwatch.StartNew();
         while(watch.Elapsed<TimeSpan.FromSeconds(20)&&!connected){
-            if(DebugPortPresent()){await RefreshConnection(false);if(connected)return;}
+            if(DebugPortPresent()){await RefreshConnection(false,true);if(connected)return;}
             await Task.Delay(350);
         }
         if(!connected)Say(DebugPortPresent()?L.T("9222 正在监听，但未能验证 CyberView 接口；未结束任何进程。","Port 9222 is listening, but the CyberView API could not be verified; no process was terminated."):L.T("CyberView 调试端口未在等待时间内启动。请查看日志。","CyberView debug port did not start in time. See the log."));
@@ -173,7 +175,7 @@ public partial class MainWindow : Window
     private async Task EnsureCompatibilityMode(bool allowLaunch){
         // Always inspect the listener and process arguments before attempting CDP.
         SetConnected(false);
-        if(DebugPortPresent()){await RefreshConnection(false);if(!connected)await WaitForDebugInterface();return;}
+        if(DebugPortPresent()){await RefreshConnection(false,true);if(!connected)await WaitForDebugInterface();return;}
         var state=CyberViewStartup.Inspect();
         if(state.Unknown){Say(L.T("无法确认 CyberView 进程身份或启动参数；未结束进程。请查看日志（可能存在权限差异）。","Unable to verify CyberView process identity or arguments; no process was terminated. See the log (permissions may differ)."));return;}
         if(state.Debug){Say(L.T("CyberView 调试模式正在启动…","CyberView debug mode is starting…"));await WaitForDebugInterface();return;}
@@ -199,6 +201,15 @@ public partial class MainWindow : Window
         if(state.Unknown||state.Pids.Count>0){Say(L.T("CyberView 进程未完全退出，已停止启动。请查看日志中的 PID、路径及权限错误。","CyberView processes have not fully exited; launch stopped. See PID, path and permission errors in the log."));return;}
         using var proc=Process.Start(new ProcessStartInfo(CyberView.Exe,"--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --startupWithMinimize"){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(CyberView.Exe)!});
         Say(L.Get("正在启动 CyberView…"));await WaitForDebugInterface();
+    }
+    private async Task<bool> RecoverCyberView(CancellationToken ct){
+        if(!settings.AutoRecoverCyberView)return false;
+        try{
+            ct.ThrowIfCancellationRequested();
+            Say(L.T("正在恢复 CyberView…","Recovering CyberView…"));
+            if(!await cyber.RestartPending(ct))return false;
+            var status=await cyber.Status();SetConnected(true);return !await cyber.HasPending(ct);
+        }catch(OperationCanceledException){return false;}catch(Exception ex){SetConnected(false);Storage.Log("Recovery failed: "+ex.Message);return false;}
     }
     private async Task RestorePlaybackOnce(){
         if(!connected||!startupRestorePending)return;
@@ -229,16 +240,17 @@ public partial class MainWindow : Window
     }
     private async Task AddPaths(IEnumerable<string> paths,bool copy,bool explicitImport=false)
     {
-        if(busy)return;busy=true;UpdateControls();int added=0,skipped=0;
+        if(busy)return;busy=true;UpdateControls();int added=0,skipped=0;var oversized=new List<string>();
         try{
             foreach(var p in paths){
                 try{
                     var full=Path.GetFullPath(p);if(!File.Exists(full)||!Path.GetExtension(full).Equals(".mp4",StringComparison.OrdinalIgnoreCase)){skipped++;continue;}
                     if(library.Any(w=>w.ResolvedSource.Equals(full,StringComparison.OrdinalIgnoreCase))){skipped++;continue;}
                     if(!explicitImport&&settings.IgnoredSources.Any(p=>string.Equals(Storage.Resolve(p),full,StringComparison.OrdinalIgnoreCase))){skipped++;continue;}
+                    var length=new FileInfo(full).Length;if(length>Storage.MaxSourceBytes){skipped++;oversized.Add($"{Path.GetFileName(full)} ({length/1048576.0:F2} MiB)");continue;}
                     string source=full;
                     if(copy){var destination=Storage.Resolve(Path.Combine("wallpapers",Path.GetFileName(full)));
-                        if(!string.Equals(full,destination,StringComparison.OrdinalIgnoreCase)){if(File.Exists(destination))destination=Storage.Resolve(Path.Combine("wallpapers",Path.GetFileNameWithoutExtension(full)+"-"+Guid.NewGuid().ToString("N")[..8]+".mp4"));await Task.Run(()=>{var partial=destination+"."+Guid.NewGuid().ToString("N")+".partial";try{File.Copy(full,partial,false);File.Move(partial,destination,false);}finally{if(File.Exists(partial))File.Delete(partial);}});}
+                        if(!string.Equals(full,destination,StringComparison.OrdinalIgnoreCase)){if(File.Exists(destination))destination=Storage.Resolve(Path.Combine("wallpapers",Path.GetFileNameWithoutExtension(full)+"-"+Guid.NewGuid().ToString("N")[..8]+".mp4"));await Task.Run(()=>{var partial=destination+"."+Guid.NewGuid().ToString("N")+".partial";try{File.Copy(full,partial,false);if(new FileInfo(partial).Length>Storage.MaxSourceBytes)throw new IOException("源视频超过 20 MiB");File.Move(partial,destination,false);}finally{if(File.Exists(partial))File.Delete(partial);}});}
                         source=Storage.Relative(destination);
                     }
                     bool managed=copy||string.Equals(Path.GetDirectoryName(full),Storage.Resolve("wallpapers"),StringComparison.OrdinalIgnoreCase);
@@ -249,7 +261,8 @@ public partial class MainWindow : Window
                     library.Add(w);w.PropertyChanged+=WallpaperChanged;added++;
                 }catch(Exception ex){skipped++;Storage.Log("Import failed: "+L.Message(ex.Message));}
             }
-            Save();Say((L.English ? $"Added {added} videos, skipped {skipped}. Videos are converted on first use. Local conversion controls output size automatically." : $"新增 {added} 个视频，跳过 {skipped} 个。首次播放时自动转换。本地转换将自动控制输出大小。") );
+            Save();Say((L.English ? $"Added {added} videos, skipped {skipped}. Videos are converted by CyberView on first use." : $"新增 {added} 个视频，跳过 {skipped} 个。首次播放时由华硕原生转换。") );
+            if(oversized.Count>0){var details=L.T("源视频超过20 MiB，已跳过：","Source videos over 20 MiB skipped:")+"\n"+string.Join("\n",oversized);Storage.Log(details);Say(details);if(explicitImport)MessageBox.Show(this,details,"CWM");}
             Library.UnselectAll();
         }catch(Exception ex){Say(L.Get("导入失败：")+L.Message(ex.Message));}finally{busy=false;UpdateControls();}
     }
@@ -298,7 +311,6 @@ public partial class MainWindow : Window
     private void Clear_Click(object sender,RoutedEventArgs e){if(!busy)Library.UnselectAll();}
     private void AddToPlaylist_Click(object sender,RoutedEventArgs e){if(busy||active==null)return;var selected=Library.SelectedItems.OfType<Wallpaper>().ToList();suppress=true;try{foreach(var w in selected){if(!active.Items.Contains(w.Id))active.Items.Add(w.Id);w.Enabled=true;}}finally{suppress=false;}SwitchPlaylist();}
     private void RemoveFromPlaylist_Click(object sender,RoutedEventArgs e){if(busy||active==null)return;var selected=Library.SelectedItems.OfType<Wallpaper>().ToList();suppress=true;try{foreach(var w in selected){active.Items.RemoveAll(id=>id==w.Id);w.Enabled=false;}}finally{suppress=false;}SwitchPlaylist();}
-    private void Native_Changed(object sender,RoutedEventArgs e){if(loaded)UpdateControls();}
     private void Remove_Click(object sender,RoutedEventArgs e)
     {
         if(busy)return;var selected=Library.SelectedItems.OfType<Wallpaper>().ToList();if(selected.Count==0)return;
@@ -324,38 +336,45 @@ public partial class MainWindow : Window
     private void Preview_Ended(object sender,RoutedEventArgs e){if(previewing){PreviewVideo.Position=TimeSpan.Zero;PreviewVideo.Play();}}
     private void Preview_Failed(object sender,ExceptionRoutedEventArgs e){StopPreview();Say(L.Get("Windows 本地预览失败：")+L.Message(e.ErrorException.Message)+L.Get("；可点击外部播放检查视频。"));}
     private void ExternalPreview_Click(object sender,RoutedEventArgs e){if(busy||Library.SelectedItems.Count!=1||Library.SelectedItem is not Wallpaper w)return;try{var path=Storage.IsReady(w)?Storage.Resolve(w.Cache):w.ResolvedSource;if(!File.Exists(path))throw new IOException(L.Get("视频文件不存在"));Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Say(L.Get("外部播放失败：")+L.Message(ex.Message));}}
-    private async Task<bool> Execute(Wallpaper w,bool play)
+    private async Task<bool> Execute(Wallpaper w,bool play,bool rotation=false)
     {
         if(busy)return false;busy=true;operation=new();var ct=operation.Token;StopPreview();UpdateControls();
         try{
-            Say((L.English ? $"Processing: {w.Name}" : $"正在处理：{w.Name}"));await cyber.Prepare(w,m=>Say(L.Message(m)),Save,SetProgress,ct,NativeMode);w.Refresh();if(ReferenceEquals(Library.SelectedItem,w))LoadPreview(w);
-            if(play){startupRestorePending=false;SetProgress(null);Say(L.Get("正在通过 USB 传输并应用：")+w.Name);await cyber.Play(w,ct);playingId=w.Id;playingPath=Storage.Resolve(w.Cache);settings.LastWallpaperId=w.Id;SaveSafe();CurrentText.Text=w.Name;Say(L.Get("官方接口已确认切换成功：")+w.Name+L.Get("。请以实际小屏显示为准。"));}
+            w.Failure="";w.Refresh();
+            if(!rotation&&await cyber.HasPending(ct)&&!await RecoverCyberView(ct))throw new IOException(L.T("上次华硕任务状态未知，操作已暂停。","Previous ASUS task unresolved; operation paused."));
+            Say((L.English ? $"Processing: {w.Name}" : $"正在处理：{w.Name}"));await cyber.Prepare(w,m=>Say(L.Message(m)),Save,SetProgress,ct);w.Refresh();if(ReferenceEquals(Library.SelectedItem,w))LoadPreview(w);
+            if(play){startupRestorePending=false;SetProgress(null);Say(L.Get("正在通过 USB 传输并应用：")+w.Name);await cyber.Play(w,ct);playingId=w.Id;playingPath=Storage.Resolve(w.Cache);settings.LastWallpaperId=w.Id;SaveSafe();CurrentText.Text=w.Name;Storage.PruneUnreferencedCaches(library,playingPath);Say(L.Get("官方接口已确认切换成功：")+w.Name+L.Get("。请以实际小屏显示为准。"));}
             else Say(L.Get("已转换并缓存：")+w.Name);
             if(running)next=DateTime.UtcNow.AddMinutes(settings.Minutes);
             return true;
-        }catch(OperationCanceledException){StopRotation();Say(L.Get("已取消本软件操作。若正在执行华硕任务，请完全退出并重启 CyberView 后再试。"));return false;}catch(Exception ex){StopRotation();Say(L.Get("操作失败，轮播已停止：")+L.Message(ex.Message)+L.Get("。已保留源文件；若官方临时记录未清理，请检查官方媒体库。若华硕任务状态不明，请完全重启 CyberView 后再试。"));return false;}
+        }catch(OperationCanceledException){StopRotation();Say(L.Get("已取消本软件操作。若正在执行华硕任务，请完全退出并重启 CyberView 后再试。"));return false;}catch(Exception ex){w.Failure=L.Message(ex.Message);w.Refresh();if(rotation){Say(w.Failure);return false;}StopRotation();Say(L.Get("操作失败，轮播已停止：")+L.Message(ex.Message)+L.Get("。已保留源文件；若官方临时记录未清理，请检查官方媒体库。若华硕任务状态不明，请完全重启 CyberView 后再试。"));return false;}
         finally{EndOperation();}
     }
     private async void Play_Click(object sender,RoutedEventArgs e){if(Library.SelectedItems.Count==1&&Library.SelectedItem is Wallpaper w)await Execute(w,true);}
     private async void Convert_Click(object sender,RoutedEventArgs e)=>await BatchConvert(Library.SelectedItems.OfType<Wallpaper>().ToList());
     private async void Batch_Click(object sender,RoutedEventArgs e)=>await BatchConvert(library.Where(w=>File.Exists(w.ResolvedSource)&&!Storage.IsReady(w)).ToList());
     private void CancelBatch_Click(object sender,RoutedEventArgs e){batchCancel=true;CancelBatchButton.IsEnabled=false;Say(L.Get("当前转换完成后停止队列。"));}
-    private void CancelCurrent_Click(object sender,RoutedEventArgs e){batchCancel=true;StopRotation();operation?.Cancel();UpdateControls();Say(L.Get("已请求立即取消；本地转换进程将终止，华硕后台任务可能需重启官方软件。"));}
+    private void CancelCurrent_Click(object sender,RoutedEventArgs e){batchCancel=true;StopRotation();operation?.Cancel();UpdateControls();Say(L.Get("已请求立即取消；华硕后台任务可能仍在运行，需确认结束。"));}
     private void EndOperation(){operation?.Dispose();operation=null;busy=false;UpdateControls();if(closeRequested)Dispatcher.BeginInvoke(new Action(Close));}
     private async Task BatchConvert(List<Wallpaper> items){
         if(busy||items.Count==0)return;
         StopRotation();StopPreview();busy=true;batchRunning=true;batchCancel=false;operation=new();var ct=operation.Token;UpdateControls();
-        BatchProgress.Visibility=Visibility.Visible;BatchProgress.Value=0;int done=0,failed=0;
+        BatchProgress.Visibility=Visibility.Visible;BatchProgress.Value=0;int done=0,failed=0;var failures=new List<Wallpaper>();bool recoveryUsed=false;List<Wallpaper>? retryItems=null;
         try{
+            if(await cyber.HasPending(ct)){
+                if(!await RecoverCyberView(ct)){Say(L.T("上次华硕任务状态未知，队列未启动。","Previous ASUS task is unresolved; queue not started."));return;}
+                recoveryUsed=true;
+            }
             foreach(var w in items){
                 if(batchCancel||ct.IsCancellationRequested)break;
-                try{SetProgress(null);Say($"[{done+failed+1}/{items.Count}] {w.Name}");await cyber.Prepare(w,m=>Say($"[{done+failed+1}/{items.Count}] {w.Name} · {L.Message(m)}"),Save,SetProgress,ct,NativeMode);w.Refresh();if(ReferenceEquals(Library.SelectedItem,w))LoadPreview(w);}
-                catch(OperationCanceledException){break;}catch(Exception ex){failed++;Storage.Log($"Batch error {w.Name}: {ex}");Say((L.English ? $"Conversion failed: {w.Name} · {L.Message(ex.Message)}" : $"转换失败：{w.Name} · {L.Message(ex.Message)}"));if(NativeMode)break;BatchProgress.Value=100.0*(done+failed)/items.Count;continue;}
+                try{w.Failure="";w.Refresh();SetProgress(null);Say($"[{done+failed+1}/{items.Count}] {w.Name}");await cyber.Prepare(w,m=>Say($"[{done+failed+1}/{items.Count}] {w.Name} · {L.Message(m)}"),Save,SetProgress,ct);w.Refresh();if(ReferenceEquals(Library.SelectedItem,w))LoadPreview(w);}
+                catch(OperationCanceledException){break;}catch(Exception ex){failed++;Storage.Log($"Batch error {w.Name}: {ex}");Say((L.English ? $"Conversion failed: {w.Name} · {L.Message(ex.Message)}" : $"转换失败：{w.Name} · {L.Message(ex.Message)}"));w.Failure=L.Message(ex.Message);w.Refresh();failures.Add(w);if(!ct.IsCancellationRequested&&await cyber.HasPending(CancellationToken.None)){if(recoveryUsed||batchCancel||ct.IsCancellationRequested||!await RecoverCyberView(ct))break;recoveryUsed=true;}BatchProgress.Value=100.0*(done+failed)/items.Count;continue;}
                 done++;BatchProgress.Value=100.0*(done+failed)/items.Count;
             }
             if(failed==0)Say(L.English ? $"{(ct.IsCancellationRequested?"Canceled":batchCancel?"Stopped":"Batch finished")}: {done}/{items.Count} succeeded, {items.Count-done} pending." : $"{(ct.IsCancellationRequested?"已取消":batchCancel?"已停止":"批量转换结束")}：成功 {done}/{items.Count}，未处理 {items.Count-done}。");
-            else Storage.Log($"Batch summary: {done} success, {failed} failed, {items.Count-done-failed} pending");
-        }finally{batchRunning=false;EndOperation();ProgressText.Text=(L.English ? $"Queue: {done}/{items.Count} completed · {failed} failed · {items.Count-done-failed} pending" : $"队列：完成 {done}/{items.Count} · 失败 {failed} · 未处理 {items.Count-done-failed}");}
+            else {var summary=L.T($"成功 {done}，失败 {failed}，未处理 {items.Count-done-failed}",$"Succeeded {done}, failed {failed}, pending {items.Count-done-failed}");Say(summary);if(!closeRequested&&IsVisible){var text=summary+"\n\n"+string.Join("\n",failures.Select(w=>w.Name+": "+w.Failure));if(ct.IsCancellationRequested||batchCancel){MessageBox.Show(this,text,L.T("批量转换结果","Batch results"));}else if(MessageBox.Show(this,text+"\n\n"+L.T("是否仅重试失败项？","Retry failed items only?"),L.T("批量转换结果","Batch results"),MessageBoxButton.YesNo)==MessageBoxResult.Yes){retryItems=failures.ToList();}}}
+        }catch(OperationCanceledException){Say(L.T("队列已取消。","Queue canceled."));}catch(Exception ex){Say(L.Message(ex.Message));}finally{batchRunning=false;EndOperation();ProgressText.Text=(L.English ? $"Queue: {done}/{items.Count} completed · {failed} failed · {items.Count-done-failed} pending" : $"队列：完成 {done}/{items.Count} · 失败 {failed} · 未处理 {items.Count-done-failed}");}
+        if(retryItems is not null&&!busy&&!closeRequested)await BatchConvert(retryItems);
     }
     private void Rename_Click(object sender,RoutedEventArgs e){
         if(busy||Library.SelectedItems.Count!=1||Library.SelectedItem is not Wallpaper w)return;
@@ -377,15 +396,31 @@ public partial class MainWindow : Window
     }
     private async Task NextWallpaper()
     {
-        if(!running||busy)return;var q=Queue();if(q.Count==0){StopRotation();Say(L.Get("当前列表没有可播放文件。"));return;}
+        if(!running||busy||rotationTick)return;rotationTick=true;try{var q=Queue();if(q.Count==0){StopRotation();Say(L.Get("当前列表没有可播放文件。"));return;}
         int idx=q.FindIndex(w=>w.Id==playingId);Wallpaper w;
         if(settings.Random&&q.Count>1){var available=q.Where(item=>item.Id!=playingId).ToArray();w=available[Random.Shared.Next(available.Length)];}
         else w=q[(idx+1)%q.Count];
         if(q.Count==1&&w.Id==playingId&&Storage.IsReady(w)){next=DateTime.UtcNow.AddMinutes(settings.Minutes);return;}
-        await Execute(w,true);
+        var candidates=settings.Random?q.Where(x=>x.Id!=playingId).OrderBy(_=>Random.Shared.Next()).ToList():Enumerable.Range(1,q.Count).Select(i=>q[(idx+i)%q.Count]).ToList();
+        if(candidates.Count==0)candidates.Add(w);
+        bool recovered=false;
+        foreach(var candidate in candidates){
+            if(!running)return;
+            if(await Execute(candidate,true,true))return;
+            if(!running)return;
+            busy=true;UpdateControls();try{
+                if(await cyber.HasPending(CancellationToken.None)){
+                    if(recovered||!running||!await RecoverCyberView(CancellationToken.None))break;
+                    recovered=true;
+                }
+            }finally{busy=false;UpdateControls();}
+        }
+        StopRotation();Say(L.T("轮播暂停：没有可安全播放的壁纸。","Rotation paused: no safely playable wallpaper."));
+        }finally{rotationTick=false;}
     }
     private async void Timer_Tick(object? sender,EventArgs e)
     {
+        if(DateTime.UtcNow>=logCheck){logCheck=DateTime.UtcNow.AddHours(1);LogStore.Maintain();}
         if(!running){CountdownText.Text="--:--";return;}
         if(busy){CountdownText.Text=L.Get("处理中");return;}
         var left=next-DateTime.UtcNow;if(left<=TimeSpan.Zero){CountdownText.Text="00:00";await NextWallpaper();}else CountdownText.Text=$"{(int)left.TotalMinutes:00}:{left.Seconds:00}";

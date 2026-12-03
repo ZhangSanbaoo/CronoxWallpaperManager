@@ -45,7 +45,7 @@ internal static class Mp4Validation
 
     private static bool ValidStream(Stream stream)
     {
-        if (stream.Length < 1024 || stream.Length > 20L * 1024 * 1024) return false;
+        if (stream.Length < 1024) return false;
         stream.Position = 0;
         return Boxes(stream, stream.Length, false, out _, out _);
     }
@@ -79,7 +79,6 @@ internal static class Mp4Validation
                 else stable = 0;
                 previousSize = info.Exists ? info.Length : -1;
                 previousTicks = info.Exists ? info.LastWriteTimeUtc.Ticks : -1;
-                if (reportedComplete && previousSize > 20L*1024*1024) throw new IOException("华硕输出超过 20 MiB；请改用本地转换。");
                 if (stable >= (reportedComplete ? 2 : 6) && previousSize >= 1024)
                 {
                     bool copied = false;
